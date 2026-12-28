@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пианино-тренажёр</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div class="top">
+    <h1 id="title">Пианино-тренажёр</h1>
+    <label for="song" class="pick">Песня <select id="song"></select></label>
+  </div>
+  <p class="sub" id="subtitle">Нажмите «Играть» или любую ноту на листе — клавиши и пальцы загорятся на клавиатуре.</p>
+
+  <div class="ctl">
+    <button id="play" type="button">▶ Играть</button>
+    <button id="back" type="button">⟲ С начала</button>
+    <label for="what">Что играть <select id="what"></select></label>
+    <label for="bpm">Темп <input id="bpm" type="range" min="20" max="160" step="1" value="45"> <output id="bpmv">45</output></label>
+    <label for="snd"><input id="snd" type="checkbox" checked> звук</label>
+    <label for="lhon"><input id="lhon" type="checkbox" checked> левая рука</label>
+    <label for="fing"><input id="fing" type="checkbox" checked> номера пальцев</label>
+  </div>
+
+  <div class="stage">
+    <div class="kb">
+      <svg id="kbd" viewBox="0 0 880 190" role="img" aria-label="Клавиатура, на которой подсвечены звучащие сейчас ноты"></svg>
+      <div id="prog"><div id="bar"></div></div>
+      <div class="legend"><span><i class="lh"></i>левая рука</span><span><i class="rh"></i>правая рука</span><span>цифра на клавише — каким пальцем нажимать</span></div>
+    </div>
+    <div class="now" aria-live="polite">
+      <small>Аккорд</small>
+      <div id="cur"></div>
+      <small>Дальше</small>
+      <div id="nxt"></div>
+      <div id="where"></div>
+    </div>
+  </div>
+
+  <div class="sheet" id="sheet" aria-label="Ноты текущей части"><p>Загружаю ноты…</p></div>
+</div></header>
+
+<section class="band"><div class="wrap">
+  <h2>Порядок частей</h2>
+  <div class="order" id="order"></div>
+</div></section>
+
+<section class="band pt0"><div class="wrap">
+  <h2>Части песни</h2>
+  <div class="parts" id="parts"></div>
+</div></section>
+
+<section class="band pt0"><div class="wrap">
+  <h2>Свои ноты</h2>
+  <p class="sub">Откройте файл в формате ABC или вставьте текст нот. Первый голос — правая рука, второй — левая; каждая мелодия (X:) — отдельная часть. Пальцы можно указать как <code>!1!</code>…<code>!5!</code> перед нотой. Ноты сохраняются только в этом браузере.</p>
+  <div class="ctl">
+    <label for="file" class="filebtn">Открыть файл .abc <input id="file" type="file" accept=".abc,.txt,text/plain"></label>
+  </div>
+  <textarea id="abcin" rows="8" spellcheck="false" placeholder="X:1&#10;T:Пример&#10;M:4/4&#10;L:1/8&#10;K:C&#10;V:RH&#10;!1!C !2!D !3!E !4!F !5!G4 |&#10;V:LH&#10;C,8 |"></textarea>
+  <div class="ctl"><button id="load" type="button">Загрузить эти ноты</button><span id="loadmsg" class="sub" aria-live="polite"></span></div>
+</div></section>
+
+<section class="band pt0"><div class="wrap">
+  <h2>Как заниматься</h2>
+  <ol class="tips">
+    <li><b>Пальцы.</b> Цифра на клавише: 1 большой, 2 указательный, 3 средний, 4 безымянный, 5 мизинец. В аккорде у каждой клавиши своя цифра.</li>
+    <li><b>Начните с одной части.</b> В «Что играть» выберите часть по кругу, снимите «левая рука» и поставьте медленный темп.</li>
+    <li><b>Нажмите на ноту</b> на листе — загорятся её клавиши с пальцами и прозвучит звук. «Играть» продолжит с этой ноты.</li>
+    <li><b>Рука стоит на месте.</b> Если пальцы переплетаются, рука уехала: верните большой палец на клавишу с цифрой 1.</li>
+    <li><b>Пробел</b> ставит на паузу и снова запускает.</li>
+    <li><b>Темп поднимайте по 5</b>, когда часть получается три раза подряд без остановок.</li>
+  </ol>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/abcjs/6.4.4/abcjs-basic-min.js"></script>
+<script src="js/abc.js"></script>
+<script src="js/synth.js"></script>
+<script src="songs/kraina.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
