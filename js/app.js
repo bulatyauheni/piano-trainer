@@ -143,7 +143,7 @@
     if (k < 0 || !T) return;
     const seg = T.segs.find(s => s.id === p.id && s.t <= step && step < s.t + s.len) || T.segs.find(s => s.id === p.id);
     if (!seg) return;
-    const was = !!timer;
+    const was = running;
     stop();
     seek(seg.t + p.notes[k].t);
     mark(p.id, k);
@@ -165,7 +165,7 @@
       off += p.len;
     }
     notes.sort((a, b) => a.t - b.t);
-    T = { notes, chords, segs, len: off, loop: w !== 'song' };
+    T = { notes, chords, segs, len: off, loop: w !== 'song', rh: notes.filter(n => n.h === 'r') };
   }
 
   function info() {
@@ -193,13 +193,49 @@
   // ---------- player ----------
   const tickSec = () => 60 / +$('bpm').value / TPQ;
   const gainOf = n => (n.h === 'l' ? 0.13 : 0.09);
+  let running = false;
+
+  // Wait mode: the player stops on each right-hand note until it is played (keys, MIDI, mic).
+  // If the player plays the next note early, it jumps there: the music follows the player.
+  const waitOn = () => $('wait').checked;
+  let doneT = -1;        // tick of the last right-hand note the player has played
+  let holding = null;    // the note the player is waiting on, or null
+  let tgt = null;        // the note expected next (waited on, or coming up)
+  let since = 0;         // when tgt became the expected note (performance.now, ms)
+  let hits = {};         // midi -> time of the player's strike since tgt was set
+  const target = () => T.rh.find(n => n.t >= step && n.t > doneT) || null;
+  function expectNext() {
+    tgt = running && waitOn() ? target() : null;
+    since = performance.now();
+    hits = {};
+    PT.input.expect(tgt ? tgt.m : []);
+    showAsk();
+  }
+  function showAsk() {
+    if (!tgt) { $('ask').textContent = ''; return; }
+    $('ask').textContent = (holding ? 'Сыграйте: ' : 'Дальше: ') +
+      tgt.m.map((m, j) => noteName(m) + (tgt.f && tgt.f[j] ? ` (${tgt.f[j]})` : '')).join(' + ');
+    $('ask').classList.toggle('on', !!holding);
+  }
 
   function tick() {
-    const dt = tickSec(), lh = $('lhon').checked;
+    const dt = tickSec(), lh = $('lhon').checked, waiting = waitOn();
     for (let k = active.length - 1; k >= 0; k--) {
       if (active[k].end <= step) {
         for (const m of active[k].m) if (on[m] === active[k].h) { delete on[m]; paintKey(m); }
         active.splice(k, 1);
+      }
+    }
+    if (waiting) {
+      const tg = target();
+      if (tg && tg.t === step && doneT !== step) {
+        holding = tg;
+        if (tgt !== tg) expectNext();
+        press(tg);
+        mark(tg.pid, tg.ri);
+        info();
+        showAsk();
+        return; // no next tick: accept() continues
       }
     }
     while (ni < T.notes.length && T.notes[ni].t < step) ni++;
@@ -209,7 +245,8 @@
       if (n.h === 'r') mark(n.pid, n.ri);
       press(n);
       active.push({ end: step + n.d, m: n.m, h: n.h });
-      if ($('snd').checked) {
+      // In wait mode the right hand is the player's own: don't play it for them.
+      if ($('snd').checked && !(waiting && n.h === 'r')) {
         const at = PT.audio.now() + 0.01;
         for (const m of n.m) PT.audio.tone(m, at, n.d * dt * 0.95, gainOf(n));
       }
@@ -217,11 +254,60 @@
     info();
     step++;
     if (step >= T.len) {
-      if (T.loop) seek(0);
+      if (T.loop) { seek(0); expectNext(); }
       else { stop(); return; }
     }
     timer = setTimeout(tick, dt * 1000);
   }
+
+  function accept(tg) {
+    clearTimeout(timer);
+    holding = null;
+    doneT = tg.t;
+    if (step < tg.t) {
+      step = tg.t;
+      for (const a of active) for (const m of a.m) if (on[m] === a.h) { delete on[m]; paintKey(m); }
+      active.length = 0;
+    }
+    tick();
+    expectNext();
+  }
+
+  function flash(m, ok) {
+    const k = $('k' + m);
+    if (!k) return;
+    k.setAttribute('stroke', ok ? '#3ccf7a' : '#ffb020');
+    k.setAttribute('stroke-width', '5');
+    clearTimeout(k._t);
+    k._t = setTimeout(() => k.removeAttribute('stroke'), 350);
+  }
+
+  // A note the player struck, from any source.
+  function hit(m, src) {
+    if (src !== 'mic' && src !== 'midi' && $('snd').checked && PT.audio.unlock()) PT.audio.tone(m, PT.audio.now() + 0.005, 0.5, 0.1);
+    if (!T) return;
+    if (waitOn() && !running) { start(); }
+    if (!tgt) { flash(m, true); return; }
+    if (!tgt.m.includes(m)) {
+      flash(m, false);
+      $('heard').textContent = 'Не та нота: ' + noteName(m);
+      return;
+    }
+    flash(m, true);
+    const t = performance.now();
+    hits[m] = t;
+    // A chord counts when all its notes were struck within a second.
+    if (tgt.m.every(x => hits[x] && t - hits[x] < 1000)) {
+      $('heard').textContent = '';
+      accept(tgt);
+    }
+  }
+  PT.input.onHit = hit;
+  PT.input.onHeard = (m, level) => {
+    $('lvl').style.setProperty('--l', level.toFixed(2));
+    if (m !== undefined && m !== null) $('heard').textContent = 'Слышу: ' + noteName(m);
+  };
+  PT.input.onStatus = text => { $('instat').textContent = text; };
 
   function preview(s) {
     PT.audio.unlock();
@@ -238,6 +324,8 @@
   function seek(s) {
     step = s;
     ni = 0;
+    doneT = -1;
+    holding = null;
     active.length = 0;
     clearKeys();
     info();
@@ -245,15 +333,20 @@
   function stop() {
     clearTimeout(timer);
     timer = null;
+    running = false;
+    holding = null;
+    expectNext();
     $('play').textContent = '▶ Играть';
   }
   function start() {
     PT.audio.unlock();
     clearTimeout(timer);
+    running = true;
     $('play').textContent = '❚❚ Пауза';
     if (step >= T.len) seek(0);
     active.length = 0;
     clearKeys();
+    expectNext();
     tick();
   }
 
@@ -289,11 +382,42 @@
   }
 
   // ---------- events ----------
-  $('play').addEventListener('click', () => (timer ? stop() : start()));
-  $('back').addEventListener('click', () => { const was = !!timer; stop(); seek(0); if (was) start(); });
-  $('what').addEventListener('change', () => { const was = !!timer; stop(); build(); seek(0); if (was) start(); });
+  $('play').addEventListener('click', () => (running ? stop() : start()));
+  $('back').addEventListener('click', () => { const was = running; stop(); seek(0); if (was) start(); });
+  $('what').addEventListener('change', () => { const was = running; stop(); build(); seek(0); if (was) start(); });
   $('bpm').addEventListener('input', () => { $('bpmv').textContent = $('bpm').value; });
   $('fing').addEventListener('change', () => { for (const m in on) paintKey(+m); });
+  $('wait').addEventListener('change', () => {
+    if (waitOn()) PT.input.startMidi();
+    if (running && holding && !waitOn()) { holding = null; doneT = step; tick(); }
+    expectNext();
+  });
+  $('mic').addEventListener('click', async () => {
+    if (PT.input.micOn()) {
+      PT.input.stopMic();
+    } else {
+      try {
+        if (!(await PT.input.startMic())) throw new Error('no audio');
+        $('snd').checked = false;
+        if (!waitOn()) { $('wait').checked = true; PT.input.startMidi(); }
+        PT.input.onStatus('Слушаю. Звук тренажёра выключен, чтобы микрофон его не слышал.');
+      } catch (e) {
+        PT.input.onStatus('Микрофон недоступен: разрешите доступ к нему в браузере.');
+      }
+    }
+    const onMic = PT.input.micOn();
+    $('mic').setAttribute('aria-pressed', onMic);
+    $('mic').textContent = onMic ? '🎤 Слушаю — выключить' : '🎤 Слушать пианино';
+    $('senslbl').hidden = !onMic;
+    document.body.classList.toggle('listening', onMic);
+    if (!onMic) { $('heard').textContent = ''; PT.input.onStatus(''); }
+    expectNext();
+  });
+  $('sens').addEventListener('input', () => { PT.input.sensitivity = +$('sens').value; });
+  $('kbd').addEventListener('pointerdown', e => {
+    const k = e.target.closest('rect');
+    if (k && /^k\d+$/.test(k.id)) hit(+k.id.slice(1), 'mouse');
+  });
   $('song').addEventListener('change', () => {
     const v = $('song').value;
     store.set(PREFS_KEY, v);
@@ -306,7 +430,7 @@
     if (!c) return;
     const seg = T.segs.find(s => s.id === c.dataset.p);
     if (!seg) return;
-    const was = !!timer;
+    const was = running;
     stop();
     seek(seg.t + +c.dataset.t);
     if (was) start();
@@ -323,7 +447,7 @@
   document.addEventListener('keydown', e => {
     if (e.code === 'Space' && !/^(INPUT|SELECT|BUTTON|A|TEXTAREA)$/.test(e.target.tagName)) {
       e.preventDefault();
-      timer ? stop() : start();
+      running ? stop() : start();
     }
   });
 

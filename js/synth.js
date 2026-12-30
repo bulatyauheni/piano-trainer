@@ -18,6 +18,9 @@
       }
       return !!ctx;
     },
+    context() {
+      return ctx;
+    },
     now() {
       return ctx ? ctx.currentTime : 0;
     },

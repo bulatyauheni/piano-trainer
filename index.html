@@ -25,6 +25,14 @@
     <label for="lhon"><input id="lhon" type="checkbox" checked> левая рука</label>
     <label for="fing"><input id="fing" type="checkbox" checked> номера пальцев</label>
   </div>
+  <div class="ctl listen">
+    <label for="wait" class="waitlbl"><input id="wait" type="checkbox"> ждать меня</label>
+    <button id="mic" type="button" aria-pressed="false">🎤 Слушать пианино</button>
+    <label for="sens" id="senslbl" hidden>Чувствительность <input id="sens" type="range" min="1" max="10" step="1" value="5"></label>
+    <span id="lvl" aria-hidden="true"><i></i></span>
+    <span id="heard" aria-live="polite"></span>
+    <span id="instat" class="sub"></span>
+  </div>
 
   <div class="stage">
     <div class="kb">
@@ -38,6 +46,7 @@
       <small>Дальше</small>
       <div id="nxt"></div>
       <div id="where"></div>
+      <div id="ask" aria-live="polite"></div>
     </div>
   </div>
 
@@ -72,6 +81,8 @@
     <li><b>Нажмите на ноту</b> на листе — загорятся её клавиши с пальцами и прозвучит звук. «Играть» продолжит с этой ноты.</li>
     <li><b>Рука стоит на месте.</b> Если пальцы переплетаются, рука уехала: верните большой палец на клавишу с цифрой 1.</li>
     <li><b>Пробел</b> ставит на паузу и снова запускает.</li>
+    <li><b>«Ждать меня».</b> Тренажёр останавливается на каждой ноте правой руки, пока вы её не сыграете, а если сыграли раньше — сразу идёт дальше. Играть можно на пианино с микрофоном («Слушать пианино»), на MIDI-клавиатуре (подключите её по USB до включения), мышью по клавишам на экране или клавишами компьютера: <code>A S D F G H J K</code> — белые от C4, <code>W E T Y U</code> — чёрные, <code>Z</code> и <code>X</code> — октава ниже или выше.</li>
+    <li><b>С микрофоном</b> звук тренажёра выключается, чтобы микрофон не принял его за вашу игру; в наушниках его можно включить. Если ноты не засчитываются — прибавьте чувствительность, если засчитываются сами — убавьте.</li>
     <li><b>Темп поднимайте по 5</b>, когда часть получается три раза подряд без остановок.</li>
   </ol>
 </div></section>
@@ -79,6 +90,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/abcjs/6.4.4/abcjs-basic-min.js"></script>
 <script src="js/abc.js"></script>
 <script src="js/synth.js"></script>
+<script src="js/pitch.js"></script>
+<script src="js/input.js"></script>
 <script src="songs/kraina.js"></script>
 <script src="js/app.js"></script>
 </body>

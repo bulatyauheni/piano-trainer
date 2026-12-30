@@ -85,3 +85,16 @@ textarea { width: 100%; margin-top: 12px; padding: 12px; font: 14px/1.5 ui-monos
 .ch.hit { background: var(--red); color: #1a0a0d; }
 .tips { columns: 2 300px; column-gap: 32px; margin: 0; padding-left: 20px; }
 .tips li { margin-bottom: 10px; break-inside: avoid; }
+
+#kbd text { pointer-events: none; }
+#kbd rect { cursor: pointer; }
+.listen { margin-top: 8px; }
+.waitlbl { color: var(--ink); font-weight: 600; }
+#mic[aria-pressed=true] { background: var(--lh); border-color: var(--lh); color: #1a0a0d; }
+#lvl { --l: 0; width: 70px; height: 8px; border-radius: 4px; background: var(--btn); overflow: hidden; display: none; }
+#lvl i { display: block; height: 100%; width: calc(var(--l) * 100%); background: var(--lh); }
+.listening #lvl { display: block; }
+#heard { font-weight: 700; min-width: 8ch; }
+#ask { font: 600 16px/1.3 Inter, sans-serif; color: var(--mute); }
+#ask.on { color: var(--ink); background: var(--btn); border-radius: 8px; padding: 6px 8px; }
+[hidden] { display: none !important; }
